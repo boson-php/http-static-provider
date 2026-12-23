@@ -6,28 +6,27 @@ namespace Boson\Component\Http\Static\Tests;
 
 use Boson\Component\Http\Request;
 use Boson\Component\Http\Static\FilesystemStaticProvider;
-use Boson\Component\Http\Static\Tests\Stub\RecordingMimeTypeDetector;
-use Testo\Assert;
-use Testo\Lifecycle\BeforeTest;
-use Testo\Test;
+use Boson\Component\Http\Static\Mime\MimeTypeDetectorInterface;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class FilesystemStaticProviderTest
+#[Group('boson-php/http-static-provider')]
+final class FilesystemStaticProviderTest extends TestCase
 {
     private string $tempDir;
 
-    #[BeforeTest]
     protected function setUp(): void
     {
         $this->tempDir = __DIR__ . '/temp/test-' . \uniqid();
         \mkdir($this->tempDir);
+
+        parent::setUp();
     }
 
     public function testCreateWithSingleRoot(): void
     {
         $provider = new FilesystemStaticProvider($this->tempDir);
 
-        Assert::instanceOf($provider, FilesystemStaticProvider::class);
+        self::assertInstanceOf(FilesystemStaticProvider::class, $provider);
     }
 
     public function testCreateWithMultipleRoots(): void
@@ -39,7 +38,7 @@ final class FilesystemStaticProviderTest
 
         $provider = new FilesystemStaticProvider([$root1, $root2]);
 
-        Assert::instanceOf($provider, FilesystemStaticProvider::class);
+        self::assertInstanceOf(FilesystemStaticProvider::class, $provider);
     }
 
     public function testFindFileInSingleRoot(): void
@@ -52,9 +51,9 @@ final class FilesystemStaticProviderTest
 
         $response = $provider->findFileByRequest($request);
 
-        Assert::notNull($response);
-        Assert::same($response->body, '<html>Test</html>');
-        Assert::same($response->headers->first('content-type'), 'text/html; charset=utf-8');
+        self::assertNotNull($response);
+        self::assertSame('<html>Test</html>', $response->body);
+        self::assertSame('text/html; charset=utf-8', $response->headers->first('content-type'));
     }
 
     public function testFindFileInMultipleRoots(): void
@@ -72,8 +71,8 @@ final class FilesystemStaticProviderTest
 
         $response = $provider->findFileByRequest($request);
 
-        Assert::notNull($response);
-        Assert::same($response->body, '<html>Root1</html>');
+        self::assertNotNull($response);
+        self::assertSame('<html>Root1</html>', $response->body);
     }
 
     public function testFindFileWithCustomMimeTypeDetector(): void
@@ -81,16 +80,18 @@ final class FilesystemStaticProviderTest
         $file = $this->tempDir . '/test.xyz';
         \file_put_contents($file, 'Test content');
 
-        $mimeDetector = new RecordingMimeTypeDetector('application/xyz');
+        $mimeDetector = $this->createMock(MimeTypeDetectorInterface::class);
+        $mimeDetector->method('findMimeTypeByFile')
+            ->willReturn('application/xyz');
 
         $provider = new FilesystemStaticProvider($this->tempDir, $mimeDetector);
         $request = new Request(url: 'http://example.com/test.xyz');
 
         $response = $provider->findFileByRequest($request);
 
-        Assert::notNull($response);
-        Assert::same($response->body, 'Test content');
-        Assert::same($response->headers->first('content-type'), 'application/xyz');
+        self::assertNotNull($response);
+        self::assertSame('Test content', $response->body);
+        self::assertSame('application/xyz', $response->headers->first('content-type'));
     }
 
     public function testFindNonExistentFile(): void
@@ -100,7 +101,7 @@ final class FilesystemStaticProviderTest
 
         $response = $provider->findFileByRequest($request);
 
-        Assert::null($response);
+        self::assertNull($response);
     }
 
     public function testFindFileWithInvalidUrl(): void
@@ -110,6 +111,6 @@ final class FilesystemStaticProviderTest
 
         $response = $provider->findFileByRequest($request);
 
-        Assert::null($response);
+        self::assertNull($response);
     }
 }
